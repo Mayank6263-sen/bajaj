@@ -1,0 +1,73 @@
+package com.example.bajaj;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.*;
+import org.springframework.web.client.RestTemplate;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@SpringBootApplication
+public class BajajApp implements CommandLineRunner {
+
+    private final RestTemplate restTemplate = new RestTemplate();
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public static void main(String[] args) {
+        SpringApplication.run(BajajApp.class, args);
+    }
+
+    @Override
+    public void run(String... args) throws Exception {
+        // Step 1: Send POST request to generate webhook
+        String generateUrl = "https://bfhldevapigw.healthrx.co.in/hiring/generateWebhook/JAVA";
+
+        Map<String, String> requestBody = new HashMap<>();
+        requestBody.put("name", "John Doe");
+        requestBody.put("regNo", "REG12347"); // <- change with your RegNo
+        requestBody.put("email", "john@example.com");
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        HttpEntity<Map<String, String>> entity = new HttpEntity<>(requestBody, headers);
+
+        ResponseEntity<String> response = restTemplate.postForEntity(generateUrl, entity, String.class);
+        System.out.println("Webhook Response: " + response.getBody());
+
+        JsonNode jsonNode = mapper.readTree(response.getBody());
+        String webhookUrl = jsonNode.get("webhook").asText();
+        String accessToken = jsonNode.get("accessToken").asText();
+
+        // Step 2: Pick SQL based on regNo last two digits
+        String regNo = requestBody.get("regNo");
+        String lastTwo = regNo.replaceAll("[^0-9]", ""); // Extract digits only
+        int lastTwoDigits = Integer.parseInt(lastTwo.substring(lastTwo.length() - 2));
+
+        String finalQuery;
+        if (lastTwoDigits % 2 == 1) {
+            // Odd → Question 1
+            finalQuery = "SELECT ... FROM ... WHERE ..."; // <-- put your SQL solution for Q1
+        } else {
+            // Even → Question 2
+            finalQuery = "SELECT ... FROM ... WHERE ..."; // <-- put your SQL solution for Q2
+        }
+
+        // Step 3: Submit solution
+        Map<String, String> answerBody = new HashMap<>();
+        answerBody.put("finalQuery", finalQuery);
+
+        HttpHeaders ansHeaders = new HttpHeaders();
+        ansHeaders.setContentType(MediaType.APPLICATION_JSON);
+        ansHeaders.setBearerAuth(accessToken); // JWT token
+
+        HttpEntity<Map<String, String>> answerEntity = new HttpEntity<>(answerBody, ansHeaders);
+
+        ResponseEntity<String> ansResponse = restTemplate.postForEntity(webhookUrl, answerEntity, String.class);
+        System.out.println("Submission Response: " + ansResponse.getBody());
+    }
+}
